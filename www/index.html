@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#17243a" />
+  <link rel="manifest" href="manifest.json" />
+  <title>消息统计助手 v4.0 安卓版</title>
+  <style>
+    :root {
+      --bg: #f2f5fa; --card: #ffffff; --ink: #17243a; --muted: #64748b;
+      --navy: #17243a; --blue: #2879df; --green: #12a77b; --red: #d94a4a; --border: #e0e6ef;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--ink); padding-bottom: 74px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff;
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .badge { font-size: 11px; background: rgba(255,255,255,0.16); padding: 3px 8px; border-radius: 999px; }
+    main { padding: 12px; max-width: 780px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metric { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 20px; font-weight: 700; color: var(--blue); margin-top: 2px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, textarea, select {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px;
+      font-size: 14px; background: #fff; color: var(--ink);
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1 1 auto; }
+    button {
+      border: 0; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600;
+      color: #fff; background: var(--blue); cursor: pointer;
+    }
+    button.green { background: var(--green); }
+    button.red { background: var(--red); }
+    button.light { background: #fff; color: var(--ink); border: 1px solid #cbd5e1; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+    .switch-row input[type="checkbox"] { width: 20px; height: 20px; }
+    .log {
+      background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 10px;
+      font-size: 12px; line-height: 1.5; max-height: 160px; overflow-y: auto; white-space: pre-wrap;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid #edf2f7; text-align: left; white-space: nowrap; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .loss td { background: #fdecec; color: #b82c2c; font-weight: 600; }
+    .profit td { background: #e8f7f0; color: #0d7a55; font-weight: 600; }
+    .section-title { font-size: 14px; font-weight: 700; margin: 0 0 8px; }
+    .loss-title { color: #b82c2c; }
+    .profit-title { color: #0d7a55; }
+    .toast {
+      position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); color: #fff; padding: 8px 14px;
+      border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+    nav.tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      background: #fff; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, 1fr);
+    }
+    nav.tabbar button {
+      background: transparent; color: var(--muted); border-radius: 0; padding: 9px 4px; font-size: 11px;
+    }
+    nav.tabbar button.active { color: var(--blue); background: #eff6ff; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>消息统计助手 v4.0</h1>
+    <span class="badge">Android APK</span>
+  </header>
+
+  <main>
+    <section id="p-input" class="page active">
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label>群组 / 对象</label>
+            <input id="groupInput" value="默认分组" />
+          </div>
+          <div>
+            <label>单条快捷录入</label>
+            <div class="row">
+              <input id="quickInput" placeholder="如：羊虎兔各5 或 清" />
+              <button class="green" onclick="saveQuick()">保存</button>
+            </div>
+          </div>
+        </div>
+        <div class="switch-row">
+          <span>启用指纹去重（同轮重复不入库）</span>
+          <input id="chkDedup" type="checkbox" checked />
+        </div>
+        <div class="switch-row">
+          <span>切回本页时自动读取剪贴板识别</span>
+          <input id="chkClip" type="checkbox" />
+        </div>
+      </div>
+
+      <div class="card">
+        <label>批量粘贴聊天记录（支持多行、纯号码回填、生肖/单双/头数、「清/总结」切轮）</label>
+        <textarea id="batchInput" placeholder="羊虎兔数各5，。16.11.35.19.31.4347各5&#10;09，42，各10&#10;清"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button class="green" onclick="saveBatch()">批量解析并入库</button>
+          <button class="light" onclick="pasteClipboard()">粘贴剪贴板</button>
+          <button class="light" onclick="newCycle()">开启新轮次</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">处理日志</div>
+        <div id="logBox" class="log">就绪（本地存储，无需微信监控权限）。</div>
+      </div>
+    </section>
+
+    <section id="p-stats" class="page">
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label>筛选群组</label>
+            <select id="filterGroup" onchange="renderAll()"></select>
+          </div>
+          <div>
+            <label>视角</label>
+            <select id="pnlMode" onchange="renderAll()">
+              <option value="dealer">庄家视角（收本金 - 付中奖）</option>
+              <option value="player">玩家视角（中奖 - 本金）</option>
+            </select>
+          </div>
+          <div>
+            <label>赔率（倍）</label>
+            <input id="oddsInput" type="number" step="0.5" value="47" onchange="renderAll()" />
+          </div>
+          <div>
+            <label>返点 / 抽水（%）</label>
+            <input id="rebateInput" type="number" step="0.5" value="0" onchange="renderAll()" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="light" onclick="exportCsv()">导出明细 CSV</button>
+          <button class="light" onclick="exportPnlCsv()">导出盈亏 CSV</button>
+        </div>
+      </div>
+
+      <div class="card metrics" id="kpiBar"></div>
+
+      <div class="card">
+        <div class="section-title">一、号码汇总</div>
+        <div class="table-wrap"><table><thead><tr><th>号码</th><th>生肖</th><th>笔数</th><th>金额</th></tr></thead><tbody id="sumBody"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title loss-title" id="lossTitle">二、亏损统计表（0 个）</div>
+        <div class="table-wrap"><table><thead><tr><th>号码</th><th>生肖</th><th>该号</th><th>总收</th><th>净收</th><th>派彩</th><th>盈亏</th></tr></thead><tbody id="lossBody"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title profit-title" id="profitTitle">三、盈利统计表（0 个）</div>
+        <div style="font-size:12px;color:#475569;margin-bottom:6px;" id="breakevenText">保本号码：无</div>
+        <div class="table-wrap"><table><thead><tr><th>号码</th><th>生肖</th><th>该号</th><th>总收</th><th>净收</th><th>派彩</th><th>盈亏</th></tr></thead><tbody id="profitBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="p-logs" class="page">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <button class="light" onclick="importTxt()">导入 TXT/CSV</button>
+          <button class="red" onclick="clearAll()">全部清除记录</button>
+          <input id="filePicker" type="file" accept=".txt,.csv" style="display:none" onchange="handleFile(event)" />
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>时间</th><th>群组</th><th>原始消息</th><th>识别结果</th><th>状态</th></tr></thead><tbody id="logsBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="p-test" class="page">
+      <div class="card">
+        <label>测试文本</label>
+        <textarea id="testInput">羊虎兔数各5，。16.11.35.19.31.4347各5
+09，42，各10
+马羊牛猴数各4</textarea>
+        <button style="margin-top:8px;" onclick="runTest()">测试识别</button>
+      </div>
+      <div class="card">
+        <div class="section-title">识别结果</div>
+        <div id="testOut" class="log"></div>
+      </div>
+    </section>
+
+    <section id="p-groups" class="page">
+      <div class="card">
+        <label>添加群组</label>
+        <div class="row">
+          <input id="newGroupInput" placeholder="输入群名称" />
+          <button onclick="addGroup()">添加</button>
+        </div>
+        <div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>群名称</th><th>状态</th><th>操作</th></tr></thead><tbody id="groupsBody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="section-title">数据备份与恢复</div>
+        <div class="row">
+          <button class="light" onclick="exportJson()">导出 JSON 备份</button>
+          <button class="light" onclick="document.getElementById('jsonPicker').click()">导入 JSON 备份</button>
+          <input id="jsonPicker" type="file" accept=".json" style="display:none" onchange="importJson(event)" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="active" data-p="p-input" onclick="switchTab(this)">录入</button>
+    <button data-p="p-stats" onclick="switchTab(this)">统计</button>
+    <button data-p="p-logs" onclick="switchTab(this)">日志</button>
+    <button data-p="p-test" onclick="switchTab(this)">测试</button>
+    <button data-p="p-groups" onclick="switchTab(this)">群组</button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "stats_assistant_v4_android_v1";
+    const CYCLE_CMDS = new Set(["清", "清空", "清账", "总结", "结算", "封盘"]);
+    const ZODIAC_MAP = {
+      "马": [1,13,25,37,49], "蛇": [2,14,26,38], "龙": [3,15,27,39], "兔": [4,16,28,40],
+      "虎": [5,17,29,41], "牛": [6,18,30,42], "鼠": [7,19,31,43], "猪": [8,20,32,44],
+      "狗": [9,21,33,45], "鸡": [10,22,34,46], "猴": [11,23,35,47], "羊": [12,24,36,48]
+    };
+    function zodiacOf(n) {
+      for (const [k, arr] of Object.entries(ZODIAC_MAP)) if (arr.includes(n)) return k;
+      return "-";
+    }
+    function expandZodiac(str) {
+      const out = [];
+      for (const ch of (str || "")) {
+        if (ZODIAC_MAP[ch]) for (const n of ZODIAC_MAP[ch]) if (!out.includes(n)) out.push(n);
+      }
+      return out;
+    }
+    let state = loadState();
+    function defaultState() { return { groups: [{ name: "默认分组", enabled: true }], messages: [], cycles: [], fps: [], seq: 1 }; }
+    function loadState() {
+      try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? Object.assign(defaultState(), JSON.parse(raw)) : defaultState(); }
+      catch { return defaultState(); }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function toast(msg) {
+      const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show");
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+    function log(msg) {
+      const box = document.getElementById("logBox");
+      const ts = new Date().toTimeString().slice(0, 8);
+      box.textContent += `\n[${ts}] ${msg}`; box.scrollTop = box.scrollHeight;
+    }
+    function nowStr() {
+      const d = new Date(), p = x => String(x).padStart(2, "0");
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+    function parseLine(raw) {
+      let s = (raw || "").replace(/^\[[A-Za-z0-9_]+\]\s*/, "").trim();
+      if (!s || /^(澳门|香港|新澳|六合|澳彩|港彩|新澳彩|老澳|澳门六合)$/.test(s)) return [];
+      const items = [];
+      for (const m of s.matchAll(/(单数|奇数|双数|偶数)\s*(?:各下|数各|各数|各|下|个)?\s*(\d+(?:\.\d+)?)/g)) {
+        const amt = parseFloat(m[2]);
+        if (amt > 0) for (let n = 1; n <= 49; n++) if ((m[1].includes("单") || m[1].includes("奇")) ? n % 2 === 1 : n % 2 === 0) items.push([String(n).padStart(2, "0"), m[2]]);
+      }
+      for (const m of s.matchAll(/([0-4])头\s*(?:各下|数各|各数|各|下|个)?\s*(\d+(?:\.\d+)?)/g)) {
+        const h = parseInt(m[1], 10), amt = parseFloat(m[2]);
+        if (amt > 0) for (let n = 1; n <= 49; n++) if (Math.floor(n / 10) === h) items.push([String(n).padStart(2, "0"), m[2]]);
+      }
+      for (const m of s.matchAll(/([\d\s.、,，/\\\-号马蛇龙兔虎牛鼠猪狗鸡猴羊]+?)\s*(?:各下|数各|各数|各|下|个)\s*(\d+(?:\.\d+)?)/g)) {
+        const part = m[1], amtStr = m[2], amt = parseFloat(amtStr);
+        if (!(amt > 0)) continue;
+        for (const n of expandZodiac(part)) items.push([String(n).padStart(2, "0"), amtStr]);
+        for (const tok of (part.match(/\d+/g) || [])) {
+          const n = parseInt(tok, 10);
+          if (n >= 1 && n <= 49) items.push([String(n).padStart(2, "0"), amtStr]);
+          else if (tok.length % 2 === 0) {
+            const pairs = [];
+            for (let i = 0; i < tok.length; i += 2) pairs.push(parseInt(tok.slice(i, i + 2), 10));
+            if (pairs.every(x => x >= 1 && x <= 49)) for (const x of pairs) items.push([String(x).padStart(2, "0"), amtStr]);
+          }
+        }
+      }
+      return items;
+    }
+    function currentCycleId(group) {
+      const list = state.cycles.filter(c => c.group === group);
+      return list.length ? list[list.length - 1].id : 0;
+    }
+    function latestCycleStartId(group) {
+      if (!group || group === "全部群组") return state.cycles.length ? Math.max(...state.cycles.map(c => c.startId)) : 0;
+      const list = state.cycles.filter(c => c.group === group);
+      return list.length ? list[list.length - 1].startId : 0;
+    }
+    function ingestText(group, text, source = "录入") {
+      group = (group || "默认分组").trim();
+      if (!state.groups.some(g => g.name === group)) state.groups.push({ name: group, enabled: true });
+      const lines = (text || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      const useDedup = document.getElementById("chkDedup").checked;
+      const cid = currentCycleId(group);
+      let added = 0, skipped = 0, totalAmt = 0;
+      for (const ln of lines) {
+        if (CYCLE_CMDS.has(ln)) { startCycle(group, ln); continue; }
+        const fp = `${group}|${cid}|${ln.replace(/\s+/g, " ").trim()}`;
+        if (useDedup && state.fps.includes(fp)) { skipped++; continue; }
+        if (useDedup) state.fps.push(fp);
+        const items = parseLine(ln);
+        if (items.length) {
+          for (const [num, amt] of items) {
+            state.messages.push({ id: state.seq++, time: nowStr(), group, raw: ln, parsed: `号码=${num};金额=${amt}`, status: "已识别", num, amt: parseFloat(amt) });
+            added++; totalAmt += parseFloat(amt);
+          }
+        } else {
+          state.messages.push({ id: state.seq++, time: nowStr(), group, raw: ln, parsed: "", status: "待配置格式", num: null, amt: 0 });
+          added++;
+        }
+      }
+      saveState();
+      log(`[${source}/${group}] 去重跳过=${skipped}，入库=${added}，合计=${totalAmt.toFixed(2)}`);
+      renderAll();
+      return added;
+    }
+    function startCycle(group, cmd = "手动清账") {
+      const startId = (state.messages.length ? Math.max(...state.messages.map(m => m.id)) : 0) + 1;
+      state.cycles.push({ id: state.cycles.length + 1, group, startId, time: nowStr() });
+      saveState(); log(`[${group}] 收到「${cmd}」，已开启新轮次`); toast("已开启新轮次"); renderAll();
+    }
+    function saveQuick() {
+      const g = document.getElementById("groupInput").value, t = document.getElementById("quickInput").value.trim();
+      if (!t) return toast("请输入内容"); ingestText(g, t, "快捷"); document.getElementById("quickInput").value = ""; toast("已保存");
+    }
+    function saveBatch() {
+      const g = document.getElementById("groupInput").value, t = document.getElementById("batchInput").value.trim();
+      if (!t) return toast("请先粘贴文本"); const n = ingestText(g, t, "批量"); document.getElementById("batchInput").value = ""; toast(`已入库 ${n} 条`);
+    }
+    function newCycle() { startCycle(document.getElementById("groupInput").value || "默认分组", "手动清账"); }
+    async function pasteClipboard() {
+      try { const txt = await navigator.clipboard.readText(); if (!txt) return toast("剪贴板为空"); document.getElementById("batchInput").value = txt; toast("已粘贴剪贴板"); }
+      catch { toast("请手动长按粘贴"); }
+    }
+    function switchTab(btn) {
+      document.querySelectorAll("nav.tabbar button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.getElementById(btn.dataset.p).classList.add("active");
+      renderAll();
+    }
+    function renderAll() {
+      const sel = document.getElementById("filterGroup"), cur = sel.value || "全部群组";
+      const opts = ["全部群组", ...state.groups.map(g => g.name)];
+      sel.innerHTML = opts.map(o => `<option ${o === cur ? "selected" : ""}>${o}</option>`).join("");
+      const group = sel.value || "全部群组", startId = latestCycleStartId(group);
+      const rows = state.messages.filter(m => m.num && m.id >= startId && (group === "全部群组" || m.group === group));
+      const agg = new Map(); let totalCount = 0, totalAmt = 0;
+      for (const r of rows) { const a = agg.get(r.num) || { count: 0, amt: 0 }; a.count++; a.amt += r.amt; agg.set(r.num, a); totalCount++; totalAmt += r.amt; }
+      const odds = parseFloat(document.getElementById("oddsInput").value) || 47;
+      const rebate = (parseFloat(document.getElementById("rebateInput").value) || 0) / 100;
+      const isPlayer = document.getElementById("pnlMode").value === "player";
+      const netCol = totalAmt * (1 - rebate);
+      const lossRows = [], profitRows = [], beNums = [];
+      if (agg.size > 0) {
+        for (let n = 1; n <= 49; n++) {
+          const num = String(n).padStart(2, "0"), bet = (agg.get(num)?.amt) || 0, payout = bet * odds;
+          const pnl = isPlayer ? (payout - bet * (1 - rebate)) : (netCol - payout);
+          const item = { num, z: zodiacOf(n), bet, totalAmt, netCol, payout, pnl };
+          if (pnl < -1e-6) lossRows.push(item); else if (pnl > 1e-6) profitRows.push(item); else beNums.push(num);
+        }
+      }
+      lossRows.sort((a, b) => a.pnl - b.pnl); profitRows.sort((a, b) => b.pnl - a.pnl);
+      const allPnl = [...lossRows, ...profitRows].map(x => x.pnl);
+      const maxP = allPnl.length ? Math.max(...allPnl) : 0, maxL = allPnl.length ? Math.min(...allPnl) : 0;
+      document.getElementById("kpiBar").innerHTML = `
+        <div class="metric"><div class="k">号码数</div><div class="v">${agg.size}</div></div>
+        <div class="metric"><div class="k">总金额</div><div class="v">${totalAmt.toFixed(0)}</div></div>
+        <div class="metric"><div class="k">最差/最佳</div><div class="v" style="font-size:14px;color:${maxL<0?'#b82c2c':'#0d7a55'}">${maxL.toFixed(0)}/${maxP.toFixed(0)}</div></div>`;
+      const sortedNums = [...agg.entries()].sort((a, b) => parseInt(a[0]) - parseInt(b[0]));
+      document.getElementById("sumBody").innerHTML = sortedNums.map(([num, v]) => `<tr><td>${num}</td><td>${zodiacOf(parseInt(num))}</td><td>${v.count}</td><td>${v.amt.toFixed(2)}</td></tr>`).join("")
+        + `<tr><td><b>合计</b></td><td>${sortedNums.length}码</td><td>${totalCount}</td><td><b>${totalAmt.toFixed(2)}</b></td></tr>`;
+      document.getElementById("lossTitle").textContent = `二、亏损统计表（${lossRows.length} 个）`;
+      document.getElementById("lossBody").innerHTML = lossRows.map(r => `<tr class="loss"><td>${r.num}</td><td>${r.z}</td><td>${r.bet.toFixed(2)}</td><td>${r.totalAmt.toFixed(2)}</td><td>${r.netCol.toFixed(2)}</td><td>${r.payout.toFixed(2)}</td><td>${r.pnl >= 0 ? "+" : ""}${r.pnl.toFixed(2)}</td></tr>`).join("")
+        + (lossRows.length ? `<tr class="loss"><td>小计</td><td>${lossRows.length}码</td><td colspan="4"></td><td>${lossRows.reduce((s,x)=>s+x.pnl,0).toFixed(2)}</td></tr>` : "");
+      document.getElementById("profitTitle").textContent = `三、盈利统计表（${profitRows.length} 个）`;
+      document.getElementById("breakevenText").textContent = "保本号码：" + (beNums.length ? beNums.join(", ") : "无");
+      document.getElementById("profitBody").innerHTML = profitRows.map(r => `<tr class="profit"><td>${r.num}</td><td>${r.z}</td><td>${r.bet.toFixed(2)}</td><td>${r.totalAmt.toFixed(2)}</td><td>${r.netCol.toFixed(2)}</td><td>${r.payout.toFixed(2)}</td><td>${r.pnl >= 0 ? "+" : ""}${r.pnl.toFixed(2)}</td></tr>`).join("")
+        + (profitRows.length ? `<tr class="profit"><td>小计</td><td>${profitRows.length}码</td><td colspan="4"></td><td>+${profitRows.reduce((s,x)=>s+x.pnl,0).toFixed(2)}</td></tr>` : "");
+      const recent = [...state.messages].reverse().slice(0, 200);
+      document.getElementById("logsBody").innerHTML = recent.map(m => `<tr><td>${m.time.slice(5)}</td><td>${m.group}</td><td>${m.raw}</td><td>${m.parsed}</td><td>${m.status}</td></tr>`).join("");
+      document.getElementById("groupsBody").innerHTML = state.groups.map((g, i) => `<tr><td>${g.name}</td><td>${g.enabled ? "启用" : "停用"}</td><td><button class="light" onclick="toggleGroup(${i})">切换</button></td></tr>`).join("");
+    }
+    function addGroup() {
+      const name = document.getElementById("newGroupInput").value.trim(); if (!name) return;
+      if (!state.groups.some(g => g.name === name)) state.groups.push({ name, enabled: true });
+      document.getElementById("newGroupInput").value = ""; saveState(); renderAll(); toast("已添加");
+    }
+    function toggleGroup(i) { state.groups[i].enabled = !state.groups[i].enabled; saveState(); renderAll(); }
+    function runTest() {
+      const lines = document.getElementById("testInput").value.split(/\r?\n/);
+      document.getElementById("testOut").textContent = lines.map(ln => {
+        const items = parseLine(ln);
+        return items.length ? `✓ (${items.length}条) ` + items.map(x => `${x[0]}=${x[1]}`).join(" | ") : `未识别：${ln}`;
+      }).join("\n");
+    }
+    function clearAll() { if (!confirm("确定清除全部记录？")) return; state.messages = []; state.cycles = []; state.fps = []; saveState(); renderAll(); toast("已清除"); }
+    function importTxt() { document.getElementById("filePicker").click(); }
+    function handleFile(e) {
+      const f = e.target.files[0]; if (!f) return; const r = new FileReader();
+      r.onload = () => ingestText(f.name.replace(/\.[^.]+$/, ""), String(r.result || ""), "导入"); r.readAsText(f);
+    }
+    function downloadFile(name, content, type = "text/csv;charset=utf-8;") {
+      const blob = new Blob(["\uFEFF" + content], { type }); const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    }
+    function exportCsv() {
+      const lines = ["时间,群组,原始消息,识别结果,状态"];
+      for (const m of state.messages) lines.push([m.time, m.group, m.raw, m.parsed, m.status].map(v => `"${String(v).replace(/"/g,'""')}"`).join(","));
+      downloadFile("统计汇总.csv", lines.join("\n"));
+    }
+    function exportPnlCsv() {
+      const odds = parseFloat(document.getElementById("oddsInput").value) || 47;
+      const rebate = (parseFloat(document.getElementById("rebateInput").value) || 0) / 100;
+      const rows = state.messages.filter(m => m.num);
+      const totalAmt = rows.reduce((s, r) => s + r.amt, 0), netCol = totalAmt * (1 - rebate);
+      const map = new Map(); for (const r of rows) map.set(r.num, (map.get(r.num) || 0) + r.amt);
+      const lines = ["号码,生肖,该号金额,总收金额,净收,派彩,盈亏"];
+      for (let n = 1; n <= 49; n++) {
+        const num = String(n).padStart(2, "0"), bet = map.get(num) || 0, payout = bet * odds, pnl = netCol - payout;
+        lines.push(`${num},${zodiacOf(n)},${bet.toFixed(2)},${totalAmt.toFixed(2)},${netCol.toFixed(2)},${payout.toFixed(2)},${pnl.toFixed(2)}`);
+      }
+      downloadFile("开奖盈亏模拟表.csv", lines.join("\n"));
+    }
+    function exportJson() { downloadFile("stats_backup.json", JSON.stringify(state, null, 2), "application/json"); }
+    function importJson(e) {
+      const f = e.target.files[0]; if (!f) return; const r = new FileReader();
+      r.onload = () => { try { state = Object.assign(defaultState(), JSON.parse(String(r.result))); saveState(); renderAll(); toast("已恢复备份"); } catch { toast("JSON 格式无效"); } };
+      r.readAsText(f);
+    }
+    renderAll();
+  </script>
+</body>
+</html>

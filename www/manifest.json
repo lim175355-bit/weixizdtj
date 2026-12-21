@@ -1,0 +1,8 @@
+{
+  "name": "消息统计助手 v4.0",
+  "short_name": "统计助手",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#17243a",
+  "theme_color": "#17243a"
+}
